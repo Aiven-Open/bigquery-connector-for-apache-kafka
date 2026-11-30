@@ -132,7 +132,9 @@ public final class StorageWriteApiWriter implements Runnable, StreamStateContain
       this.recordConverter =
           Objects.requireNonNull(recordConverter, "recordConverter may not be null");
       this.batchModeHandler =
-          Objects.requireNonNull(batchModeHandler, "batchModeHandler may not be null");
+          streamWriter instanceof StorageWriteApiBatchApplicationStream
+              ? Objects.requireNonNull(batchModeHandler, "batchModeHandler may not be null")
+              : batchModeHandler;
     }
 
     /**
