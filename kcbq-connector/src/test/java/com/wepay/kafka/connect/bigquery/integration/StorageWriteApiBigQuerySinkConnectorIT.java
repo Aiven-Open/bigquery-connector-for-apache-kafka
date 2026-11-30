@@ -87,8 +87,6 @@ import org.slf4j.LoggerFactory;
 
 @Tag("integration")
 class StorageWriteApiBigQuerySinkConnectorIT extends BaseConnectorIT {
-
-  protected static final long COMMIT_MAX_DURATION_MS = TimeUnit.MINUTES.toMillis(2);
   private static final Logger logger =
       LoggerFactory.getLogger(StorageWriteApiBigQuerySinkConnectorIT.class);
   private static final String KAFKA_FIELD_NAME = "kafkaKey";
@@ -362,7 +360,7 @@ class StorageWriteApiBigQuerySinkConnectorIT extends BaseConnectorIT {
     }
 
     assertThat(testRows.stream().map(row -> row.get(0)).collect(Collectors.toSet()))
-        .containsExactlyInAnyOrder(expectedRows());
+        .containsExactlyInAnyOrderElementsOf(expectedRows());
   }
 
   @Test
@@ -1010,8 +1008,8 @@ class StorageWriteApiBigQuerySinkConnectorIT extends BaseConnectorIT {
     return new Struct(keySchema).put("k1", iteration);
   }
 
-  private Set<Object> expectedRows() {
-    Set<Object> rows = new HashSet<>();
+  private Set<String> expectedRows() {
+    Set<String> rows = new HashSet<>();
     for (int i = 0; i < NUM_RECORDS_PRODUCED; i++) {
       rows.add("api" + i);
     }
