@@ -537,7 +537,6 @@ public class BigQuerySinkConfigTest {
     assertEquals(Optional.empty(), config.getKafkaKeyFieldName());
   }
 
-  // ---------------------------------------------------------------- Regression 1
   @ParameterizedTest
   @CsvSource({"1,5,false", "-1,-1,false", "100,100,false", "100000,100000,false", "abc,-2,true"})
   void QueueSizeValidatorTest(String size, int expected, boolean exception) {
