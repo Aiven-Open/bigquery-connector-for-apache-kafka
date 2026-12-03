@@ -93,7 +93,7 @@ public final class StorageWriteApiWriter implements Runnable, StreamStateContain
           table, records, streamName, recordConverter, ulidSupplier);
       this.streamStateData.setStreamState(StreamState.COMMITTED);
     } catch (RuntimeException ex) {
-      errorRecorder.logAndRecord(ex);
+      errorRecorder.record(ex);
     }
   }
 

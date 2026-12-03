@@ -845,7 +845,7 @@ public class BigQuerySinkTask extends SinkTask {
         } catch (RuntimeException e) {
           // fatal errors in writing cause the executor to record the issue so that it will cause
           // the task to fail.
-          executor.logAndRecord(e);
+          executor.record(e);
         } finally {
           logger.debug("WrappedRunnable End {}", tableWriter.hashCode());
           MDC.remove("WrappedRunnable");
