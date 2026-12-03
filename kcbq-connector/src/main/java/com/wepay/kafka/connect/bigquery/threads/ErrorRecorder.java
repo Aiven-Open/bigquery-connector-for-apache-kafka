@@ -26,9 +26,7 @@ package com.wepay.kafka.connect.bigquery.threads;
 import java.util.Collection;
 import org.slf4j.Logger;
 
-/**
- * An interface that defines a recording of a @{code Throwable}.
- */
+/** An interface that defines a recording of a @{code Throwable}. */
 @FunctionalInterface
 public interface ErrorRecorder {
 
