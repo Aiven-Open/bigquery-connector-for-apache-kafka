@@ -82,11 +82,14 @@ jobs:
 
           export tar_file=$(ls ./kcbq-connector/target/ | grep tar)
           export zip_file=$(ls ./kcbq-connector/target/ | grep zip)
+          export jar_file=$(ls ./kcbq-connector/target/ | grep shaded)
           echo tar_file=${tar_file} >> $GITHUB_ENV
           echo zip_file=${zip_file} >> $GITHUB_ENV
+          echo jar_file=${jar_file} >> $GITHUB_ENV
 
           echo tar_path=`realpath ./kcbq-connector/target/${tar_file}` >> $GITHUB_ENV
           echo zip_path=`realpath ./kcbq-connector/target/${zip_file}` >> $GITHUB_ENV
+          echo jar_path=`realpath ./kcbq-connector/target/${jar_file}` >> $GITHUB_ENV
 
       - name: Create tag
         run: |
@@ -125,3 +128,13 @@ jobs:
           asset_path: ${{ env.zip_path }}
           asset_name: ${{ env.zip_file }}
           asset_content_type: application/zip
+
+      - name: Upload jar
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: ${{ env.jar_path }}
+          asset_name: ${{ env.jar_file }}
+          asset_content_type: application/java-archive
