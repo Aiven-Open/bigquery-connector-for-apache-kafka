@@ -66,21 +66,22 @@ public class KcbqScheduledThreadPoolExecutor extends ScheduledThreadPoolExecutor
           future.get();
         }
       } catch (Exception e) {
-        logAndRecord(e);
+        record(e);
       }
     } else if (throwable != null) {
-      logAndRecord(throwable);
+      record(throwable);
     }
   }
 
   @Override
-  public void logAndRecord(Throwable throwable) {
+  public <T extends Throwable> T record(T throwable) {
     if (!(throwable instanceof ExpectedInterruptException)) {
       logger.warn(
           "A scheduled thread has failed with an unrecoverable error. " + throwable.getMessage(),
           throwable);
       logger.debug("Error preserved: {}", encounteredError.compareAndSet(null, throwable));
     }
+    return throwable;
   }
 
   @Override
