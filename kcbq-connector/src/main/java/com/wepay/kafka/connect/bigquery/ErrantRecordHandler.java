@@ -50,7 +50,7 @@ public class ErrantRecordHandler {
         errantRecordReporter.report(r, e);
       }
     } else {
-      logger.warn("Cannot send Records to DLQ as ErrantRecordReporter is null");
+      records.forEach(this::logDroppedRecord);
     }
   }
 
@@ -62,8 +62,17 @@ public class ErrantRecordHandler {
         errantRecordReporter.report(rowToErrorEntry.getKey(), rowToErrorEntry.getValue());
       }
     } else {
-      logger.warn("Cannot send Records to DLQ as ErrantRecordReporter is null");
+      rowToError.keySet().forEach(this::logDroppedRecord);
     }
+  }
+
+  private void logDroppedRecord(SinkRecord record) {
+    logger.warn(
+        "Cannot send record to DLQ as ErrantRecordReporter is null, record was not written: "
+            + "topic={}, partition={}, offset={}",
+        record.topic(),
+        record.kafkaPartition(),
+        record.kafkaOffset());
   }
 
   public ErrantRecordReporter getErrantRecordReporter() {
