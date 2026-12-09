@@ -167,7 +167,9 @@ public class ConfigAndStrategyTest {
                 "enableBatchMode()",
                 true,
                 "useStorageApiBatchMode()",
-                true)));
+                true,
+                "productionCommitStrategy",
+                "NoCommitStrategy")));
     lst.add(
         Arguments.of(
             "isCdcEnabled=true alone",
@@ -220,7 +222,8 @@ public class ConfigAndStrategyTest {
             Map.of("upsertEnabled", "true", "kafkaKeyFieldName", "kk", "mergeIntervalMs", "60000"),
             Map.of(
                 "isUpsertDeleteEnabled()", true,
-                "upsertDelete()", true)));
+                "upsertDelete()", true,
+                "productionCommitStrategy", "NoCommitStrategy")));
 
     return lst;
   }
