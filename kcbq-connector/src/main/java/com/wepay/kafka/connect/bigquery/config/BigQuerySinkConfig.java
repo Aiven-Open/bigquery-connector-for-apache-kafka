@@ -1741,10 +1741,12 @@ public class BigQuerySinkConfig extends AbstractConfig {
   /**
    * Determine if upsert or delete processing is enabled.
    *
-   * @return {@code true} upsert or delete processing is enabled and storage API is not.
+   * @return {@code true} upsert or delete processing is enabled and the Storage Write API is not
+   *     used. CDC forces the Storage Write API, so CDC rows never go through the legacy merge
+   *     intermediate table.
    */
   public boolean upsertDelete() {
-    return !useStorageApi() && (upsertEnabled() || deleteEnabled());
+    return !useStorageWriteApi() && (upsertEnabled() || deleteEnabled());
   }
 
   /**
