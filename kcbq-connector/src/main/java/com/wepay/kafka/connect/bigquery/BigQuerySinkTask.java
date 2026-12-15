@@ -41,6 +41,7 @@ import com.wepay.kafka.connect.bigquery.exception.BigQueryStorageWriteApiConnect
 import com.wepay.kafka.connect.bigquery.exception.ConversionConnectException;
 import com.wepay.kafka.connect.bigquery.strategy.CommitStrategy;
 import com.wepay.kafka.connect.bigquery.strategy.HighestUnblockedCommitStrategy;
+import com.wepay.kafka.connect.bigquery.strategy.NoCommitStrategy;
 import com.wepay.kafka.connect.bigquery.strategy.StreamStateContainer;
 import com.wepay.kafka.connect.bigquery.threads.KcbqExecutor;
 import com.wepay.kafka.connect.bigquery.threads.KcbqScheduledThreadPoolExecutor;
@@ -159,7 +160,14 @@ public class BigQuerySinkTask extends SinkTask {
     testStorageWriteApi = null;
     testStorageApiBatchHandler = null;
     time = Time.SYSTEM;
-    commitStrategyFactory = config -> new HighestUnblockedCommitStrategy();
+    // When offset commits are managed by MergeBatches (legacy non-CDC upsert/delete) or by the
+    // Storage Write API batch handler, preCommit never consults the commit strategy, so a
+    // HighestUnblockedCommitStrategy there would only accumulate entries that can never drain.
+    commitStrategyFactory =
+        config ->
+            !config.isCdcEnabled() && (config.upsertDelete() || config.useStorageApiBatchMode())
+                ? new NoCommitStrategy()
+                : new HighestUnblockedCommitStrategy();
   }
 
   /**
