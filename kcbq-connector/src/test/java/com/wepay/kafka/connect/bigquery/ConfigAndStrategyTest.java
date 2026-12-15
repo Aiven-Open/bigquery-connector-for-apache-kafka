@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
@@ -194,7 +195,7 @@ public class ConfigAndStrategyTest {
             Map.of(
                 "useStorageWriteApi()", true,
                 "isUpsertDeleteEnabled()", true,
-                "upsertDelete()", true)));
+                "upsertDelete()", false)));
     lst.add(
         Arguments.of(
             "isCdcEnabled=true+upsertEnabled=true+deleteEnabled=true",
@@ -202,7 +203,7 @@ public class ConfigAndStrategyTest {
             Map.of(
                 "useStorageWriteApi()", true,
                 "isUpsertDeleteEnabled()", true,
-                "upsertDelete()", true)));
+                "upsertDelete()", false)));
     lst.add(
         Arguments.of(
             "isCdcEnabled=true+enableBatchMode=true",
@@ -228,6 +229,7 @@ public class ConfigAndStrategyTest {
   // ---------------------------------------------------------------- task-level harness
   private static class Harness {
     final CountDownLatch writeStarted = new CountDownLatch(1);
+    final AtomicReference<PartitionedTableId> writtenTable = new AtomicReference<>();
     final StorageWriteApiDefaultStream stream =
         mock(StorageWriteApiDefaultStream.class, CALLS_REAL_METHODS);
     final BigQuery bigQuery = mock(BigQuery.class);
@@ -237,6 +239,7 @@ public class ConfigAndStrategyTest {
       doAnswer(
               inv -> {
                 StorageWriteApiBase base = (StorageWriteApiBase) inv.getMock();
+                writtenTable.set(inv.getArgument(0));
 
                 writeStarted.countDown();
                 return null;
@@ -278,7 +281,7 @@ public class ConfigAndStrategyTest {
     return f.get(task).getClass().getSimpleName();
   }
 
-  private static void runScenario(String name, Map<String, String> props) {
+  private static Harness runScenario(String name, Map<String, String> props) {
     TopicPartition tp = new TopicPartition(TOPIC, 0);
     try {
       Harness h = new Harness();
@@ -306,8 +309,10 @@ public class ConfigAndStrategyTest {
       h.task.put(Collections.emptyList());
       out("SCENARIO [" + name + "] follow-up put(empty) OK");
       h.task.stop();
+      return h;
     } catch (Throwable t) {
       fail("SCENARIO [" + name + "] FAILED TO RUN: " + t, t);
+      return null;
     }
   }
 
@@ -389,6 +394,8 @@ public class ConfigAndStrategyTest {
     Map<String, String> p = baseProps();
     p.put("isCdcEnabled", "true");
     p.put("upsertEnabled", "true");
-    runScenario("R3b isCdcEnabled=true + upsertEnabled=true", p);
+    Harness h = runScenario("R3b isCdcEnabled=true + upsertEnabled=true", p);
+    // CDC writes go to the destination table, not to a merge intermediate table.
+    assertThat(h.writtenTable.get().getBaseTableName()).isEqualTo(TOPIC);
   }
 }
