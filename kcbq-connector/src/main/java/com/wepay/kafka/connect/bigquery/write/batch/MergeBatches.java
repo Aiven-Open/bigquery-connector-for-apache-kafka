@@ -59,6 +59,7 @@ public class MergeBatches {
   private final ConcurrentMap<TableId, AtomicInteger> batchNumbers;
   private final ConcurrentMap<TableId, ConcurrentMap<Integer, Batch>> batches;
   private final Map<TopicPartition, Long> offsets;
+  private final Map<TopicPartition, Long> partitionGenerations;
 
   public MergeBatches(String intermediateTableSuffix) {
     this.intermediateTableSuffix = intermediateTableSuffix;
@@ -67,6 +68,7 @@ public class MergeBatches {
     this.batchNumbers = new ConcurrentHashMap<>();
     this.batches = new ConcurrentHashMap<>();
     this.offsets = new HashMap<>();
+    this.partitionGenerations = new HashMap<>();
   }
 
   @VisibleForTesting
@@ -92,6 +94,44 @@ public class MergeBatches {
           .collect(
               Collectors.toMap(
                   Map.Entry::getKey, entry -> new OffsetAndMetadata(entry.getValue())));
+    }
+  }
+
+  /**
+   * Start a new generation for partitions that are being assigned to this task, so that a stale
+   * offset from an earlier assignment is never committed, and so that a merge flush that started
+   * before this assignment cannot publish an offset for them.
+   *
+   * @param partitions the newly assigned partitions
+   */
+  public void registerPartitions(Collection<TopicPartition> partitions) {
+    startNewGeneration(partitions);
+  }
+
+  /**
+   * Start a new generation for partitions that are no longer assigned to this task, so that their
+   * offsets are not reported from {@link #latestOffsets()} after a rebalance, and so that a merge
+   * flush that is still running cannot publish an offset for them once it finishes.
+   *
+   * @param partitions the revoked partitions
+   */
+  public void unregisterPartitions(Collection<TopicPartition> partitions) {
+    startNewGeneration(partitions);
+  }
+
+  private void startNewGeneration(Collection<TopicPartition> partitions) {
+    synchronized (offsets) {
+      partitions.forEach(
+          partition -> {
+            offsets.remove(partition);
+            partitionGenerations.merge(partition, 1L, Long::sum);
+          });
+    }
+  }
+
+  private long currentGeneration(TopicPartition partition) {
+    synchronized (offsets) {
+      return partitionGenerations.getOrDefault(partition, 0L);
     }
   }
 
@@ -165,7 +205,8 @@ public class MergeBatches {
       convertedRecord.put(MergeQueries.INTERMEDIATE_TABLE_BATCH_NUMBER_FIELD, batchNumber);
 
       Batch batch = batches.get(intermediateTable).computeIfAbsent(batchNumber, n -> new Batch());
-      batch.recordOffsetFor(record);
+      batch.recordOffsetFor(
+          record, currentGeneration(new TopicPartition(record.topic(), record.kafkaPartition())));
 
       long pendingBatchSize = batch.increment();
       logger.trace(
@@ -352,7 +393,22 @@ public class MergeBatches {
     }
 
     synchronized (offsets) {
-      offsets.putAll(batch.offsets());
+      batch
+          .offsets()
+          .forEach(
+              (partition, offset) -> {
+                if (batch.generationFor(partition) == currentGeneration(partition)) {
+                  offsets.put(partition, offset);
+                } else {
+                  logger.debug(
+                      "Not committing offset {} for {} from batch {} for {}, because the partition"
+                          + " was revoked or reassigned while the merge flush was running",
+                      offset,
+                      partition,
+                      batchNumber,
+                      intTable(intermediateTable));
+                }
+              });
     }
   }
 
@@ -364,11 +420,13 @@ public class MergeBatches {
     private final AtomicLong pending;
     private final AtomicLong total;
     private final Map<TopicPartition, Long> offsets;
+    private final Map<TopicPartition, Long> generations;
 
     public Batch() {
       this.total = new AtomicLong();
       this.pending = new AtomicLong();
       this.offsets = new HashMap<>();
+      this.generations = new HashMap<>();
     }
 
     public long pending() {
@@ -383,13 +441,19 @@ public class MergeBatches {
       return offsets;
     }
 
-    public void recordOffsetFor(SinkRecord record) {
+    public long generationFor(TopicPartition partition) {
+      return generations.getOrDefault(partition, 0L);
+    }
+
+    public void recordOffsetFor(SinkRecord record, long generation) {
+      TopicPartition partition = new TopicPartition(record.topic(), record.kafkaPartition());
       offsets.put(
-          new TopicPartition(record.topic(), record.kafkaPartition()),
+          partition,
           // Use the offset of the record plus one here since that'll be the offset that we'll
           // resume at if/when this record is the last-committed record and then the task is
           // restarted
           record.kafkaOffset() + 1);
+      generations.put(partition, generation);
     }
 
     /**
