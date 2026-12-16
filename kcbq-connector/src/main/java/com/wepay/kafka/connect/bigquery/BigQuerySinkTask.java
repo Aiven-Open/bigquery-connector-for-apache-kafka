@@ -461,6 +461,9 @@ public class BigQuerySinkTask extends SinkTask {
   public void open(Collection<TopicPartition> partitions) {
     logger.debug("Assigned partitions: {}", partitions);
     commitStrategy.registerPartitions(partitions);
+    if (mergeBatches != null) {
+      mergeBatches.registerPartitions(partitions);
+    }
   }
 
   /**
@@ -475,6 +478,9 @@ public class BigQuerySinkTask extends SinkTask {
   public void close(Collection<TopicPartition> partitions) {
     logger.debug("Unassigned partitions: {}", partitions);
     commitStrategy.unregisterPartitions(partitions);
+    if (mergeBatches != null) {
+      mergeBatches.unregisterPartitions(partitions);
+    }
   }
 
   /**
