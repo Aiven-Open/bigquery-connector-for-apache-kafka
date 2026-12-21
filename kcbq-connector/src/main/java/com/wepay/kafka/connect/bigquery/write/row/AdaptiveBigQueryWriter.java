@@ -42,6 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
+import java.util.stream.Collectors;
 import org.apache.kafka.connect.sink.SinkRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,6 +125,8 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
       PartitionedTableId tableId, SortedMap<SinkRecord, InsertAllRequest.RowToInsert> rows) {
     InsertAllResponse writeResponse = null;
     InsertAllRequest request = null;
+    // Why BigQuery refused the rows the last time, for the log and the final error below.
+    String refusal = null;
 
     try {
       request = createInsertAllRequest(tableId, rows.values());
@@ -131,9 +134,11 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
       // Should only perform one schema update attempt.
       if (writeResponse.hasErrors()
           && onlyContainsInvalidSchemaErrors(writeResponse.getInsertErrors())) {
+        refusal = describeInsertErrors(writeResponse.getInsertErrors(), rows.size());
         attemptSchemaUpdate(tableId, new ArrayList<>(rows.keySet()));
       }
     } catch (BigQueryException exception) {
+      refusal = exception.getMessage();
       // Should only perform one table creation attempt.
       if (BigQueryErrorResponses.isNonExistentTableError(exception) && autoCreateTables) {
         attemptTableCreate(tableId.getBaseTableId(), new ArrayList<>(rows.keySet()));
@@ -155,11 +160,15 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
           // If the table was missing its schema, we never received a writeResponse
           logger.debug("re-attempting insertion");
           writeResponse = bigQuery.insertAll(request);
+          if (writeResponse.hasErrors()) {
+            refusal = describeInsertErrors(writeResponse.getInsertErrors(), rows.size());
+          }
         } catch (BigQueryException exception) {
           if ((BigQueryErrorResponses.isNonExistentTableError(exception) && autoCreateTables)
               || BigQueryErrorResponses.isTableMissingSchemaError(exception)) {
             // no-op, we want to keep retrying the insert
             logger.debug("insertion failed", exception);
+            refusal = exception.getMessage();
           } else {
             throw exception;
           }
@@ -167,14 +176,33 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
       } else {
         return writeResponse.getInsertErrors();
       }
+      // Stop as soon as the retry settles: neither count it as a failed attempt nor wait after it.
+      if (writeResponse != null) {
+        if (!writeResponse.hasErrors()) {
+          break;
+        }
+        if (!onlyContainsInvalidSchemaErrors(writeResponse.getInsertErrors())) {
+          return writeResponse.getInsertErrors();
+        }
+      }
       attemptCount++;
       if (attemptCount >= RETRY_LIMIT) {
         throw new BigQueryConnectException(
-            "Failed to write rows after BQ table creation or schema update within "
+            "Failed to write rows to "
+                + tableName(tableId)
+                + " after a table creation or schema update within "
                 + RETRY_LIMIT
-                + " attempts for: "
-                + tableId.getBaseTableId());
+                + " attempts; last refusal: "
+                + refusal);
       }
+      logger.info(
+          "BigQuery refused the rows for {} after a table creation or schema update"
+              + " (attempt {} of {}, retrying in {} s): {}",
+          tableName(tableId),
+          attemptCount,
+          RETRY_LIMIT,
+          RETRY_WAIT_TIME / 1000,
+          refusal);
       try {
         time.sleep(RETRY_WAIT_TIME);
       } catch (InterruptedException e) {
@@ -183,6 +211,37 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
     }
     logger.debug("table insertion completed successfully");
     return new HashMap<>();
+  }
+
+  private static String tableName(PartitionedTableId tableId) {
+    return tableId.getDataset() + "." + tableId.getFullTableName();
+  }
+
+  /*
+   * A one-line summary of an insert that BigQuery refused. With skipInvalidRows off, one invalid row
+   * fails the whole request and BigQuery marks every other row as "stopped", so only the rows with
+   * another error are counted, and the first of those errors is shown.
+   */
+  private static String describeInsertErrors(Map<Long, List<BigQueryError>> errors, int rowCount) {
+    List<BigQueryError> invalidRows =
+        errors.values().stream()
+            .flatMap(
+                rowErrors ->
+                    rowErrors.stream()
+                        .filter(error -> !BigQueryErrorResponses.isStoppedError(error))
+                        .limit(1))
+            .collect(Collectors.toList());
+    String first = "no error details";
+    if (!invalidRows.isEmpty()) {
+      BigQueryError error = invalidRows.get(0);
+      String location = error.getLocation();
+      first =
+          error.getReason()
+              + (location == null || location.isEmpty() ? "" : " at " + location)
+              + ": "
+              + error.getMessage();
+    }
+    return invalidRows.size() + " of " + rowCount + " rows invalid, first error: " + first;
   }
 
   protected void attemptSchemaUpdate(PartitionedTableId tableId, List<SinkRecord> records) {
