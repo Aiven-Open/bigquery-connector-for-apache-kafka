@@ -21,6 +21,7 @@ package com.wepay.kafka.connect.bigquery.write.row;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.when;
 
 import com.google.cloud.bigquery.BigQuery;
 import com.google.cloud.bigquery.BigQueryError;
+import com.google.cloud.bigquery.BigQueryException;
 import com.google.cloud.bigquery.InsertAllRequest;
 import com.google.cloud.bigquery.InsertAllResponse;
 import com.google.cloud.bigquery.TableId;
@@ -38,6 +40,7 @@ import com.wepay.kafka.connect.bigquery.config.BigQuerySinkConfig;
 import com.wepay.kafka.connect.bigquery.exception.BigQueryConnectException;
 import com.wepay.kafka.connect.bigquery.utils.MockTime;
 import com.wepay.kafka.connect.bigquery.utils.PartitionedTableId;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,6 +49,10 @@ import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import org.apache.kafka.connect.sink.SinkRecord;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -120,9 +127,87 @@ public class AdaptiveBigQueryWriterTest {
     when(bigQuery.insertAll(any(InsertAllRequest.class))).thenReturn(refused);
     AdaptiveBigQueryWriter writer = writer(false);
 
-    assertThrows(
-        BigQueryConnectException.class, () -> writer.performWriteRequest(tableId(), rows(1)));
+    BigQueryConnectException exception =
+        assertThrows(
+            BigQueryConnectException.class, () -> writer.performWriteRequest(tableId(), rows(1)));
     verify(bigQuery, times(RETRY_LIMIT + 1)).insertAll(any(InsertAllRequest.class));
+    assertThat(exception.getMessage())
+        .isEqualTo(
+            "Failed to write rows to dataset.table after a table creation or schema update within"
+                + " 30 attempts; last refusal: 1 of 1 rows invalid, first error: invalid at"
+                + " new_field: no such field: new_field.");
+  }
+
+  @Test
+  public void testRetryAfterSchemaUpdateIsLoggedWithBigQueryError() {
+    // BigQuery marks the rows it did not check in a refused request as "stopped".
+    Map<Long, List<BigQueryError>> errors = new HashMap<>();
+    errors.put(0L, Collections.singletonList(NEW_FIELD));
+    errors.put(1L, Collections.singletonList(new BigQueryError("stopped", "", "")));
+    InsertAllResponse refused = refused(errors);
+    InsertAllResponse accepted = accepted();
+    when(bigQuery.insertAll(any(InsertAllRequest.class))).thenReturn(refused, refused, accepted);
+    AdaptiveBigQueryWriter writer = writer(false);
+
+    List<String> logged = captureInfo(() -> writer.performWriteRequest(tableId(), rows(2)));
+
+    assertThat(logged)
+        .filteredOn(m -> m.contains("retrying in"))
+        .containsExactly(
+            "BigQuery refused the rows for dataset.table after a table creation or schema update"
+                + " (attempt 1 of 30, retrying in 30 s): 1 of 2 rows invalid, first error:"
+                + " invalid at new_field: no such field: new_field.");
+  }
+
+  @Test
+  public void testRetryAfterTableCreationIsLoggedWithBigQueryError() {
+    String message = "Not found: Table project:dataset.table";
+    BigQueryException notFound =
+        new BigQueryException(404, message, new BigQueryError("notFound", "global", message));
+    InsertAllResponse accepted = accepted();
+    when(bigQuery.insertAll(any(InsertAllRequest.class)))
+        .thenThrow(notFound, notFound)
+        .thenReturn(accepted);
+    AdaptiveBigQueryWriter writer = writer(true);
+
+    List<String> logged = captureInfo(() -> writer.performWriteRequest(tableId(), rows(1)));
+
+    verify(schemaManager, times(1)).createTable(any(TableId.class), anyList());
+    assertThat(logged)
+        .filteredOn(m -> m.contains("retrying in"))
+        .containsExactly(
+            "BigQuery refused the rows for dataset.table after a table creation or schema update"
+                + " (attempt 1 of 30, retrying in 30 s): "
+                + message);
+  }
+
+  private static List<String> captureInfo(Runnable action) {
+    List<String> logged = new ArrayList<>();
+    AppenderSkeleton appender =
+        new AppenderSkeleton() {
+          @Override
+          protected void append(LoggingEvent event) {
+            if (event.getLevel().isGreaterOrEqual(Level.INFO)) {
+              logged.add(event.getRenderedMessage());
+            }
+          }
+
+          @Override
+          public void close() {}
+
+          @Override
+          public boolean requiresLayout() {
+            return false;
+          }
+        };
+    Logger logger = Logger.getLogger(AdaptiveBigQueryWriter.class);
+    logger.addAppender(appender);
+    try {
+      action.run();
+    } finally {
+      logger.removeAppender(appender);
+    }
+    return logged;
   }
 
   private AdaptiveBigQueryWriter writer(boolean autoCreateTables) {
