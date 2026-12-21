@@ -167,6 +167,15 @@ public class AdaptiveBigQueryWriter extends BigQueryWriter {
       } else {
         return writeResponse.getInsertErrors();
       }
+      // Stop as soon as the retry settles: neither count it as a failed attempt nor wait after it.
+      if (writeResponse != null) {
+        if (!writeResponse.hasErrors()) {
+          break;
+        }
+        if (!onlyContainsInvalidSchemaErrors(writeResponse.getInsertErrors())) {
+          return writeResponse.getInsertErrors();
+        }
+      }
       attemptCount++;
       if (attemptCount >= RETRY_LIMIT) {
         throw new BigQueryConnectException(
