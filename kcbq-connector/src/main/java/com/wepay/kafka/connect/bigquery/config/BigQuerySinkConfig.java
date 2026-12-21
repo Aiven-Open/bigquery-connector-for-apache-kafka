@@ -51,7 +51,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -265,7 +264,7 @@ public class BigQuerySinkConfig extends AbstractConfig {
       "Specifies the conversion strategy for " + Decimal.LOGICAL_NAME + "fields.";
 
   /**
-   * @deprecated use {@link #DEBEZIUM_VARIABLE_SCALE_DECIMAL_HANDLING_MODE_CONFIG}=DECIMAL
+   * @deprecated use {@link #DEBEZIUM_VARIABLE_SCALE_DECIMAL_HANDLING_MODE_CONFIG}=NUMERIC
    */
   @Deprecated
   public static final String CONVERT_DEBEZIUM_DECIMAL_CONFIG =
@@ -907,7 +906,7 @@ public class BigQuerySinkConfig extends AbstractConfig {
     getConfig().configKeys().values().stream()
         .filter(x -> x instanceof ExtendedConfigKey)
         .map(x -> (ExtendedConfigKey) x) // an extended key
-        .filter(ex -> Objects.nonNull(get(ex.name))) // has value
+        .filter(ex -> originals().containsKey(ex.name)) // set by the user, not just defaulted
         .filter(ExtendedConfigKey::isDeprecated) // is deprecated
         .forEach(ex -> logger.warn("Option {}", ex.deprecated.formatted(ex.name)));
   }
@@ -1463,7 +1462,9 @@ public class BigQuerySinkConfig extends AbstractConfig {
       logger.warn(
           deprecationMessage(
               CONVERT_DEBEZIUM_DECIMAL_CONFIG,
-              DEBEZIUM_VARIABLE_SCALE_DECIMAL_HANDLING_MODE_DEFAULT));
+              DEBEZIUM_VARIABLE_SCALE_DECIMAL_HANDLING_MODE_CONFIG
+                  + "="
+                  + DecimalHandlingMode.NUMERIC.name()));
       result = DecimalHandlingMode.NUMERIC;
     }
     return result;

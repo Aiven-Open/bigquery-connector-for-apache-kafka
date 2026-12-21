@@ -47,11 +47,16 @@ import java.util.Optional;
 import org.apache.kafka.common.config.Config;
 import org.apache.kafka.common.config.ConfigException;
 import org.apache.kafka.common.config.ConfigValue;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class BigQuerySinkConfigTest {
   private SinkPropertiesFactory propertiesFactory;
@@ -549,5 +554,65 @@ public class BigQuerySinkConfigTest {
     } catch (ConfigException t) {
       assertThat(exception).isTrue();
     }
+  }
+
+  @Test
+  public void testNoDeprecationWarningForUnsetOption() {
+    Map<String, String> configProperties = propertiesFactory.getProperties();
+    List<String> warnings = captureWarnings(() -> new BigQuerySinkConfig(configProperties));
+    assertThat(warnings).noneMatch(w -> w.contains(CONVERT_DEBEZIUM_DECIMAL_CONFIG));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"true", "false"})
+  public void testDeprecationWarningForSetOption(String value) {
+    Map<String, String> configProperties = propertiesFactory.getProperties();
+    configProperties.put(CONVERT_DEBEZIUM_DECIMAL_CONFIG, value);
+    List<String> warnings = captureWarnings(() -> new BigQuerySinkConfig(configProperties));
+    assertThat(warnings).anyMatch(w -> w.startsWith("Option " + CONVERT_DEBEZIUM_DECIMAL_CONFIG));
+  }
+
+  @Test
+  public void testVariableScaleDecimalDeprecationNamesTheReplacementOption() {
+    Map<String, String> configProperties = propertiesFactory.getProperties();
+    configProperties.put(CONVERT_DEBEZIUM_DECIMAL_CONFIG, "true");
+    BigQuerySinkConfig config = new BigQuerySinkConfig(configProperties);
+    List<String> warnings = captureWarnings(config::getVariableScaleDecimalHandlingMode);
+    assertThat(warnings)
+        .containsExactly(
+            "'"
+                + CONVERT_DEBEZIUM_DECIMAL_CONFIG
+                + "' has been deprecated. Recommended replacement option is '"
+                + DEBEZIUM_VARIABLE_SCALE_DECIMAL_HANDLING_MODE_CONFIG
+                + "=NUMERIC'.");
+  }
+
+  private static List<String> captureWarnings(Runnable action) {
+    List<String> warnings = new ArrayList<>();
+    AppenderSkeleton appender =
+        new AppenderSkeleton() {
+          @Override
+          protected void append(LoggingEvent event) {
+            if (event.getLevel().isGreaterOrEqual(Level.WARN)) {
+              warnings.add(event.getRenderedMessage());
+            }
+          }
+
+          @Override
+          public void close() {}
+
+          @Override
+          public boolean requiresLayout() {
+            return false;
+          }
+        };
+    Logger logger = Logger.getLogger(BigQuerySinkConfig.class);
+    logger.addAppender(appender);
+    try {
+      action.run();
+    } finally {
+      logger.removeAppender(appender);
+    }
+    return warnings;
   }
 }
