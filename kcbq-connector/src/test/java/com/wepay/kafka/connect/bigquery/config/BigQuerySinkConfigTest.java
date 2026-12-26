@@ -365,6 +365,27 @@ public class BigQuerySinkConfigTest {
   }
 
   @Test
+  void testRejectsBothDebeziumTimestampConversionFlags() {
+    Map<String, String> configProperties = propertiesFactory.getProperties();
+    configProperties.put(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_INTEGER_CONFIG, "true");
+    configProperties.put(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG, "true");
+
+    BigQuerySinkConfig config = new BigQuerySinkConfig(configProperties);
+    Map<String, ConfigValue> errors = errorMap(config.validate());
+    assertThat(errors)
+        .containsKey(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG);
+    assertThat(
+            errors
+                .get(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG)
+                .errorMessages())
+        .anyMatch(
+            message ->
+                message.contains(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_INTEGER_CONFIG)
+                    && message.contains(
+                        BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG));
+  }
+
+  @Test
   void testUseAvroLogicalTypesConfig() {
     Map<String, String> configProperties = propertiesFactory.getProperties();
     BigQuerySinkConfig config = new BigQuerySinkConfig(configProperties);

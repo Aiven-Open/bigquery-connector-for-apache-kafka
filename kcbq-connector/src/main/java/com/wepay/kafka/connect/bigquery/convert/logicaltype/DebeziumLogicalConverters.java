@@ -41,6 +41,7 @@ import java.time.temporal.TemporalAccessor;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
+import org.apache.kafka.common.config.ConfigException;
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.Struct;
 
@@ -56,19 +57,24 @@ public class DebeziumLogicalConverters {
    * @param config the configuration to use.
    */
   public static void initialize(final BigQuerySinkConfig config) {
+    boolean convertToInteger = config.getShouldConvertDebeziumTimestampToInteger();
+    boolean convertToDatetime = config.getShouldConvertDebeziumTimestampToDatetime();
+    if (convertToInteger && convertToDatetime) {
+      throw new ConfigException(
+          String.format(
+              "%s and %s cannot both be true",
+              BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_INTEGER_CONFIG,
+              BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG));
+    }
     LogicalConverterRegistry.registerIfAbsent(Date.SCHEMA_NAME, new DateConverter());
     LogicalConverterRegistry.registerIfAbsent(MicroTime.SCHEMA_NAME, new MicroTimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
-        MicroTimestamp.SCHEMA_NAME,
-        new MicroTimestampConverter(config.getShouldConvertDebeziumTimestampToDatetime()));
+        MicroTimestamp.SCHEMA_NAME, new MicroTimestampConverter(convertToDatetime));
     LogicalConverterRegistry.registerIfAbsent(Time.SCHEMA_NAME, new TimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
         ZonedTimestamp.SCHEMA_NAME, new ZonedTimestampConverter());
     LogicalConverterRegistry.registerIfAbsent(
-        Timestamp.SCHEMA_NAME,
-        new TimestampConverter(
-            config.getShouldConvertDebeziumTimestampToInteger(),
-            config.getShouldConvertDebeziumTimestampToDatetime()));
+        Timestamp.SCHEMA_NAME, new TimestampConverter(convertToInteger, convertToDatetime));
     LogicalConverterRegistry.registerIfAbsent(
         VariableScaleDecimal.LOGICAL_NAME,
         new VariableScaleDecimalConverter(config.getVariableScaleDecimalHandlingMode()));
@@ -194,8 +200,7 @@ public class DebeziumLogicalConverters {
      * Create a new TimestampConverter.
      *
      * @param asInteger whether to keep the Debezium epoch millis as INTEGER.
-     * @param asDatetime whether to map the field to BigQuery DATETIME instead of TIMESTAMP. Ignored
-     *     when {@code asInteger} is true.
+     * @param asDatetime whether to map the field to BigQuery DATETIME instead of TIMESTAMP.
      */
     public TimestampConverter(boolean asInteger, boolean asDatetime) {
       super(

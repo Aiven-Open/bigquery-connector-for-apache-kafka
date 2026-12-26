@@ -26,6 +26,9 @@ package com.wepay.kafka.connect.bigquery.convert.logicaltype;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.google.cloud.bigquery.LegacySQLTypeName;
 import com.wepay.kafka.connect.bigquery.config.BigQuerySinkConfig;
@@ -36,9 +39,11 @@ import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConve
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.TimestampConverter;
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.ZonedTimestampConverter;
 import java.math.BigDecimal;
+import org.apache.kafka.common.config.ConfigException;
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.SchemaBuilder;
 import org.apache.kafka.connect.data.Struct;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -52,6 +57,11 @@ public class DebeziumLogicalConvertersTest {
   private static final Integer MILLI_TIMESTAMP_INT = 1488406838;
   private static final Long MILLI_TIMESTAMP = 1488406838808L;
   private static final Long MICRO_TIMESTAMP = 1488406838808123L;
+
+  @AfterEach
+  public void removeRegisteredConverters() {
+    DebeziumLogicalConverters.remove();
+  }
 
   @Test
   public void testDateConversion() {
@@ -159,6 +169,15 @@ public class DebeziumLogicalConvertersTest {
 
     assertEquals(LegacySQLTypeName.INTEGER, converter.getBqSchemaType());
     assertEquals(MILLI_TIMESTAMP, converter.convert(MILLI_TIMESTAMP));
+  }
+
+  @Test
+  public void testInitializeRejectsBothTimestampFlags() {
+    BigQuerySinkConfig config = mock(BigQuerySinkConfig.class);
+    when(config.getShouldConvertDebeziumTimestampToInteger()).thenReturn(true);
+    when(config.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(true);
+
+    assertThrows(ConfigException.class, () -> DebeziumLogicalConverters.initialize(config));
   }
 
   @Test

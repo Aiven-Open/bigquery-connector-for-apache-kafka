@@ -800,8 +800,7 @@ public class BigQuerySinkConfig extends AbstractConfig {
           + "timezone-agnostic local time from the source. Disabled by default to preserve existing "
           + "table schemas; enabling this for a topic whose BigQuery table already has these fields as "
           + "TIMESTAMP will require a manual schema migration, since BigQuery does not support in-place "
-          + "column type changes. Ignored for io.debezium.time.Timestamp when "
-          + "convertDebeziumTimestampToInteger is true.";
+          + "column type changes. Cannot be true when convertDebeziumTimestampToInteger is true.";
   private static final ConfigDef.Type TIME_PARTITIONING_TYPE_TYPE = ConfigDef.Type.STRING;
   private static final ConfigDef.Importance TIME_PARTITIONING_TYPE_IMPORTANCE =
       ConfigDef.Importance.LOW;
@@ -885,6 +884,7 @@ public class BigQuerySinkConfig extends AbstractConfig {
     MULTI_PROPERTY_VALIDATIONS.add(new UpsertDeleteValidator.UpsertValidator());
     MULTI_PROPERTY_VALIDATIONS.add(new UpsertDeleteValidator.DeleteValidator());
     MULTI_PROPERTY_VALIDATIONS.add(new KafkaKeyFieldNameValidator());
+    MULTI_PROPERTY_VALIDATIONS.add(new DebeziumTimestampConversionValidator());
     // Determine if we are running under Kafak 3.6 or later
     boolean kafkaConnectApiPost36;
     try {
