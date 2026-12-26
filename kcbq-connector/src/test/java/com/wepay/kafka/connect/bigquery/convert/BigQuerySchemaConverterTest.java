@@ -81,6 +81,7 @@ public class BigQuerySchemaConverterTest {
     when(result.getVariableScaleDecimalHandlingMode()).thenReturn(varibaleScaleDecimalMode);
     when(result.getDecimalHandlingMode()).thenReturn(decimalMode);
     when(result.getShouldConvertDebeziumTimestampToInteger()).thenReturn(convertDebeziumTimestamp);
+    when(result.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(false);
     return result;
   }
 
@@ -705,6 +706,42 @@ public class BigQuerySchemaConverterTest {
 
     Schema kafkaConnectTestSchema =
         SchemaBuilder.struct().field(fieldName, io.debezium.time.Timestamp.schema()).build();
+
+    com.google.cloud.bigquery.Schema bigQueryTestSchema =
+        createConverter(config).convertSchema(kafkaConnectTestSchema);
+    assertEquals(bigQueryExpectedSchema, bigQueryTestSchema);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void testDebeziumDatetime(boolean convertFlag) {
+    final String timestampField = "DebeziumTimestamp";
+    final String microTimestampField = "DebeziumMicroTimestamp";
+    final BigQuerySinkConfig config =
+        testingConfig(
+            false,
+            BigQuerySinkConfig.DecimalHandlingMode.RECORD,
+            BigQuerySinkConfig.DecimalHandlingMode.FLOAT);
+    when(config.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(convertFlag);
+
+    com.google.cloud.bigquery.Schema bigQueryExpectedSchema =
+        com.google.cloud.bigquery.Schema.of(
+            com.google.cloud.bigquery.Field.newBuilder(
+                    timestampField,
+                    convertFlag ? LegacySQLTypeName.DATETIME : LegacySQLTypeName.TIMESTAMP)
+                .setMode(com.google.cloud.bigquery.Field.Mode.REQUIRED)
+                .build(),
+            com.google.cloud.bigquery.Field.newBuilder(
+                    microTimestampField,
+                    convertFlag ? LegacySQLTypeName.DATETIME : LegacySQLTypeName.TIMESTAMP)
+                .setMode(com.google.cloud.bigquery.Field.Mode.REQUIRED)
+                .build());
+
+    Schema kafkaConnectTestSchema =
+        SchemaBuilder.struct()
+            .field(timestampField, io.debezium.time.Timestamp.schema())
+            .field(microTimestampField, io.debezium.time.MicroTimestamp.schema())
+            .build();
 
     com.google.cloud.bigquery.Schema bigQueryTestSchema =
         createConverter(config).convertSchema(kafkaConnectTestSchema);
