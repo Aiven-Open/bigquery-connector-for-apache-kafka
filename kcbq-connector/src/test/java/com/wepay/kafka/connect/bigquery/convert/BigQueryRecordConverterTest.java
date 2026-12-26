@@ -1124,4 +1124,35 @@ public class BigQueryRecordConverterTest {
     assertEquals("2017-03-01 22:20:38.808", bigQueryTestRecord.get(timestampField));
     assertEquals("2017-03-01 22:20:38.808123", bigQueryTestRecord.get(microTimestampField));
   }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  public void testDebeziumDatetimeNullConversion(boolean convertFlag) {
+    final String timestampField = "DebeziumTimestamp";
+    final String microTimestampField = "DebeziumMicroTimestamp";
+
+    Schema kafkaConnectSchema =
+        SchemaBuilder.struct()
+            .field(timestampField, io.debezium.time.Timestamp.builder().optional().build())
+            .field(
+                microTimestampField, io.debezium.time.MicroTimestamp.builder().optional().build())
+            .build();
+
+    Struct kafkaConnectStruct = new Struct(kafkaConnectSchema);
+    kafkaConnectStruct.put(timestampField, null);
+    kafkaConnectStruct.put(microTimestampField, null);
+    SinkRecord kafkaConnectRecord = spoofSinkRecord(kafkaConnectSchema, kafkaConnectStruct, false);
+
+    BigQuerySinkConfig config =
+        testingConfig(
+            false,
+            BigQuerySinkConfig.DecimalHandlingMode.RECORD,
+            BigQuerySinkConfig.DecimalHandlingMode.FLOAT);
+    when(config.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(convertFlag);
+
+    Map<String, Object> bigQueryTestRecord =
+        createConverter(config).convertRecord(kafkaConnectRecord, KafkaSchemaRecordType.VALUE);
+
+    assertEquals(Collections.emptyMap(), bigQueryTestRecord);
+  }
 }
