@@ -384,12 +384,15 @@ public class MergeBatches {
     }
 
     public void recordOffsetFor(SinkRecord record) {
+      // KIP-793: preCommit must report the pre-transformation topic, partition, and offset.
+      // Topic-mutating SMTs such as RegexRouter change SinkRecord.topic(), so using the
+      // transformed coordinates would prevent Kafka Connect from committing consumed records.
       offsets.put(
-          new TopicPartition(record.topic(), record.kafkaPartition()),
+          new TopicPartition(record.originalTopic(), record.originalKafkaPartition()),
           // Use the offset of the record plus one here since that'll be the offset that we'll
           // resume at if/when this record is the last-committed record and then the task is
           // restarted
-          record.kafkaOffset() + 1);
+          record.originalKafkaOffset() + 1);
     }
 
     /**
