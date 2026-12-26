@@ -104,6 +104,15 @@ public class DebeziumLogicalConvertersTest {
   }
 
   @Test
+  public void testMicroTimestampDatetimeConversion() {
+    MicroTimestampConverter converter = new MicroTimestampConverter(true);
+
+    assertEquals(LegacySQLTypeName.DATETIME, converter.getBqSchemaType());
+    converter.checkEncodingType(Schema.Type.INT64);
+    assertEquals("2017-03-01 22:20:38.808123", converter.convert(MICRO_TIMESTAMP));
+  }
+
+  @Test
   public void testTimeConversion() {
     TimeConverter converter = new TimeConverter();
 
@@ -133,6 +142,23 @@ public class DebeziumLogicalConvertersTest {
       assertInstanceOf(String.class, timestamp);
       assertEquals("2017-03-01 22:20:38.808", timestamp);
     }
+  }
+
+  @Test
+  public void testTimestampDatetimeConversion() {
+    TimestampConverter converter = new TimestampConverter(false, true);
+
+    assertEquals(LegacySQLTypeName.DATETIME, converter.getBqSchemaType());
+    converter.checkEncodingType(Schema.Type.INT64);
+    assertEquals("2017-03-01 22:20:38.808", converter.convert(MILLI_TIMESTAMP));
+  }
+
+  @Test
+  public void testTimestampIntegerTakesPrecedenceOverDatetime() {
+    TimestampConverter converter = new TimestampConverter(true, true);
+
+    assertEquals(LegacySQLTypeName.INTEGER, converter.getBqSchemaType());
+    assertEquals(MILLI_TIMESTAMP, converter.convert(MILLI_TIMESTAMP));
   }
 
   @Test

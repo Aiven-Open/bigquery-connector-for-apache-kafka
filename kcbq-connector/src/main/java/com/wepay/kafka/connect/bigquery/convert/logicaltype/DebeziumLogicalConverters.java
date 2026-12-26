@@ -59,13 +59,16 @@ public class DebeziumLogicalConverters {
     LogicalConverterRegistry.registerIfAbsent(Date.SCHEMA_NAME, new DateConverter());
     LogicalConverterRegistry.registerIfAbsent(MicroTime.SCHEMA_NAME, new MicroTimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
-        MicroTimestamp.SCHEMA_NAME, new MicroTimestampConverter());
+        MicroTimestamp.SCHEMA_NAME,
+        new MicroTimestampConverter(config.getShouldUseDebeziumDatetimeLogicalType()));
     LogicalConverterRegistry.registerIfAbsent(Time.SCHEMA_NAME, new TimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
         ZonedTimestamp.SCHEMA_NAME, new ZonedTimestampConverter());
     LogicalConverterRegistry.registerIfAbsent(
         Timestamp.SCHEMA_NAME,
-        new TimestampConverter(config.getShouldConvertDebeziumTimestampToInteger()));
+        new TimestampConverter(
+            config.getShouldConvertDebeziumTimestampToInteger(),
+            config.getShouldUseDebeziumDatetimeLogicalType()));
     LogicalConverterRegistry.registerIfAbsent(
         VariableScaleDecimal.LOGICAL_NAME,
         new VariableScaleDecimalConverter(config.getVariableScaleDecimalHandlingMode()));
@@ -127,11 +130,23 @@ public class DebeziumLogicalConverters {
     }
   }
 
-  /** Class for converting Debezium micro timestamp logical types to BigQuery datetimes. */
+  /** Class for converting Debezium micro timestamp logical types to BigQuery timestamps. */
   public static class MicroTimestampConverter extends LogicalTypeConverter {
-    /** Create a new MicroTimestampConverter. */
+    /** Create a new MicroTimestampConverter that maps to BigQuery TIMESTAMP. */
     public MicroTimestampConverter() {
-      super(MicroTimestamp.SCHEMA_NAME, Schema.Type.INT64, LegacySQLTypeName.TIMESTAMP);
+      this(false);
+    }
+
+    /**
+     * Create a new MicroTimestampConverter.
+     *
+     * @param asDatetime whether to map the field to BigQuery DATETIME instead of TIMESTAMP.
+     */
+    public MicroTimestampConverter(boolean asDatetime) {
+      super(
+          MicroTimestamp.SCHEMA_NAME,
+          Schema.Type.INT64,
+          asDatetime ? LegacySQLTypeName.DATETIME : LegacySQLTypeName.TIMESTAMP);
     }
 
     @Override
@@ -172,10 +187,23 @@ public class DebeziumLogicalConverters {
 
     /** Create a new TimestampConverter. */
     public TimestampConverter(boolean asInteger) {
+      this(asInteger, false);
+    }
+
+    /**
+     * Create a new TimestampConverter.
+     *
+     * @param asInteger whether to keep the Debezium epoch millis as INTEGER.
+     * @param asDatetime whether to map the field to BigQuery DATETIME instead of TIMESTAMP. Ignored
+     *     when {@code asInteger} is true.
+     */
+    public TimestampConverter(boolean asInteger, boolean asDatetime) {
       super(
           Timestamp.SCHEMA_NAME,
           Schema.Type.INT64,
-          asInteger ? LegacySQLTypeName.INTEGER : LegacySQLTypeName.TIMESTAMP);
+          asInteger
+              ? LegacySQLTypeName.INTEGER
+              : (asDatetime ? LegacySQLTypeName.DATETIME : LegacySQLTypeName.TIMESTAMP));
       this.asInteger = asInteger;
     }
 
