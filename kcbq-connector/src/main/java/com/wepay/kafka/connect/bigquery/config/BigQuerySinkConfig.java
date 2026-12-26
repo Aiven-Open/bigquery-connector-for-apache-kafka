@@ -244,6 +244,14 @@ public class BigQuerySinkConfig extends AbstractConfig {
       "convertDebeziumTimestampToInteger";
 
   /**
+   * Controls whether Debezium {@code io.debezium.data.Json} fields are converted to BigQuery JSON
+   * rather than being left as STRING. Disabled by default to preserve existing table schemas;
+   * enabling this for a topic whose BigQuery table already has these fields as STRING will require
+   * a manual schema migration, since BigQuery does not support in-place column type changes.
+   */
+  public static final String USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG = "useDebeziumJsonLogicalType";
+
+  /**
    * Controls whether Avro temporal logical types introduced after Avro 1.12.1 (timestamp-micros,
    * timestamp-nanos, time-micros, local-timestamp-millis, local-timestamp-micros,
    * local-timestamp-nanos) are converted to their corresponding BigQuery types (TIMESTAMP, TIME,
@@ -779,6 +787,15 @@ public class BigQuerySinkConfig extends AbstractConfig {
           + "table schemas; enabling this for a topic whose BigQuery table already has these fields as "
           + "INTEGER will require a manual schema migration, since BigQuery does not support in-place column "
           + "type changes.";
+  private static final ConfigDef.Type USE_DEBEZIUM_JSON_LOGICAL_TYPE_TYPE = ConfigDef.Type.BOOLEAN;
+  private static final Boolean USE_DEBEZIUM_JSON_LOGICAL_TYPE_DEFAULT = false;
+  private static final ConfigDef.Importance USE_DEBEZIUM_JSON_LOGICAL_TYPE_IMPORTANCE =
+      ConfigDef.Importance.MEDIUM;
+  private static final String USE_DEBEZIUM_JSON_LOGICAL_TYPE_DOC =
+      "Controls whether Debezium io.debezium.data.Json fields are converted to BigQuery JSON rather "
+          + "than being left as STRING. Disabled by default to preserve existing table schemas; enabling "
+          + "this for a topic whose BigQuery table already has these fields as STRING will require a "
+          + "manual schema migration, since BigQuery does not support in-place column type changes.";
   private static final ConfigDef.Type TIME_PARTITIONING_TYPE_TYPE = ConfigDef.Type.STRING;
   private static final ConfigDef.Importance TIME_PARTITIONING_TYPE_IMPORTANCE =
       ConfigDef.Importance.LOW;
@@ -1381,6 +1398,14 @@ public class BigQuerySinkConfig extends AbstractConfig {
                 .since(v2m15)
                 .build())
         .define(
+            ExtendedConfigKey.builder(USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG)
+                .type(USE_DEBEZIUM_JSON_LOGICAL_TYPE_TYPE)
+                .defaultValue(USE_DEBEZIUM_JSON_LOGICAL_TYPE_DEFAULT)
+                .importance(USE_DEBEZIUM_JSON_LOGICAL_TYPE_IMPORTANCE)
+                .documentation(USE_DEBEZIUM_JSON_LOGICAL_TYPE_DOC)
+                .since(v2m16)
+                .build())
+        .define(
             ExtendedConfigKey.builder(PRESERVE_KAFKA_TOPIC_PARTITION_OFFSET__CONFIG)
                 .type(PRESERVE_KAFKA_TOPIC_PARTITION_OFFSET__TYPE)
                 .defaultValue(PRESERVE_KAFKA_TOPIC_PARTITION_OFFSET__DEFAULT)
@@ -1480,6 +1505,16 @@ public class BigQuerySinkConfig extends AbstractConfig {
    */
   public boolean getShouldUseAvroTemporalLogicalTypes() {
     return getBoolean(USE_AVRO_TEMPORAL_LOGICAL_TYPES_CONFIG);
+  }
+
+  /**
+   * Determines if Debezium JSON logical types should be converted to BigQuery JSON.
+   *
+   * @return {@code true} if Debezium JSON logical types should be converted to BigQuery JSON,
+   *     {@code false} otherwise.
+   */
+  public boolean getShouldUseDebeziumJsonLogicalType() {
+    return getBoolean(USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG);
   }
 
   /**

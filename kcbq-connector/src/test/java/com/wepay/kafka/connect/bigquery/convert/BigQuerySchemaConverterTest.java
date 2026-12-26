@@ -81,6 +81,7 @@ public class BigQuerySchemaConverterTest {
     when(result.getVariableScaleDecimalHandlingMode()).thenReturn(varibaleScaleDecimalMode);
     when(result.getDecimalHandlingMode()).thenReturn(decimalMode);
     when(result.getShouldConvertDebeziumTimestampToInteger()).thenReturn(convertDebeziumTimestamp);
+    when(result.getShouldUseDebeziumJsonLogicalType()).thenReturn(false);
     return result;
   }
 
@@ -705,6 +706,32 @@ public class BigQuerySchemaConverterTest {
 
     Schema kafkaConnectTestSchema =
         SchemaBuilder.struct().field(fieldName, io.debezium.time.Timestamp.schema()).build();
+
+    com.google.cloud.bigquery.Schema bigQueryTestSchema =
+        createConverter(config).convertSchema(kafkaConnectTestSchema);
+    assertEquals(bigQueryExpectedSchema, bigQueryTestSchema);
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void testDebeziumJson(boolean convertFlag) {
+    final String fieldName = "DebeziumJson";
+    final BigQuerySinkConfig config =
+        testingConfig(
+            false,
+            BigQuerySinkConfig.DecimalHandlingMode.RECORD,
+            BigQuerySinkConfig.DecimalHandlingMode.FLOAT);
+    when(config.getShouldUseDebeziumJsonLogicalType()).thenReturn(convertFlag);
+
+    com.google.cloud.bigquery.Schema bigQueryExpectedSchema =
+        com.google.cloud.bigquery.Schema.of(
+            com.google.cloud.bigquery.Field.newBuilder(
+                    fieldName, convertFlag ? LegacySQLTypeName.JSON : LegacySQLTypeName.STRING)
+                .setMode(com.google.cloud.bigquery.Field.Mode.REQUIRED)
+                .build());
+
+    Schema kafkaConnectTestSchema =
+        SchemaBuilder.struct().field(fieldName, io.debezium.data.Json.schema()).build();
 
     com.google.cloud.bigquery.Schema bigQueryTestSchema =
         createConverter(config).convertSchema(kafkaConnectTestSchema);

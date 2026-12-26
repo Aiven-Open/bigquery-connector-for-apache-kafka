@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import com.google.cloud.bigquery.LegacySQLTypeName;
 import com.wepay.kafka.connect.bigquery.config.BigQuerySinkConfig;
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.DateConverter;
+import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.JsonConverter;
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.MicroTimeConverter;
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.MicroTimestampConverter;
 import com.wepay.kafka.connect.bigquery.convert.logicaltype.DebeziumLogicalConverters.TimeConverter;
@@ -145,6 +146,17 @@ public class DebeziumLogicalConvertersTest {
 
     String formattedTimestamp = converter.convert("2017-03-01T14:20:38.808-08:00");
     assertEquals("2017-03-01 14:20:38.808-08:00", formattedTimestamp);
+  }
+
+  @Test
+  public void testJsonConversion() {
+    JsonConverter converter = new JsonConverter();
+
+    assertEquals(LegacySQLTypeName.JSON, converter.getBqSchemaType());
+    converter.checkEncodingType(Schema.Type.STRING);
+
+    String json = "{\"a\":1}";
+    assertEquals(json, converter.convert(json));
   }
 
   @ParameterizedTest
