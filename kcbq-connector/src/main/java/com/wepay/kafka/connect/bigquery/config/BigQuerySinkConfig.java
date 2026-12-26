@@ -250,8 +250,8 @@ public class BigQuerySinkConfig extends AbstractConfig {
    * whose BigQuery table already has these fields as TIMESTAMP will require a manual schema
    * migration, since BigQuery does not support in-place column type changes.
    */
-  public static final String USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_CONFIG =
-      "useDebeziumDatetimeLogicalType";
+  public static final String CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG =
+      "convertDebeziumTimestampToDatetime";
 
   /**
    * Controls whether Avro temporal logical types introduced after Avro 1.12.1 (timestamp-micros,
@@ -789,12 +789,12 @@ public class BigQuerySinkConfig extends AbstractConfig {
           + "table schemas; enabling this for a topic whose BigQuery table already has these fields as "
           + "INTEGER will require a manual schema migration, since BigQuery does not support in-place column "
           + "type changes.";
-  private static final ConfigDef.Type USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_TYPE =
+  private static final ConfigDef.Type CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_TYPE =
       ConfigDef.Type.BOOLEAN;
-  private static final Boolean USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_DEFAULT = false;
-  private static final ConfigDef.Importance USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_IMPORTANCE =
+  private static final Boolean CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_DEFAULT = false;
+  private static final ConfigDef.Importance CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_IMPORTANCE =
       ConfigDef.Importance.MEDIUM;
-  private static final String USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_DOC =
+  private static final String CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_DOC =
       "Controls whether Debezium io.debezium.time.Timestamp and io.debezium.time.MicroTimestamp "
           + "fields are converted to BigQuery DATETIME rather than TIMESTAMP. DATETIME preserves "
           + "timezone-agnostic local time from the source. Disabled by default to preserve existing "
@@ -1404,11 +1404,11 @@ public class BigQuerySinkConfig extends AbstractConfig {
                 .since(v2m15)
                 .build())
         .define(
-            ExtendedConfigKey.builder(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_CONFIG)
-                .type(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_TYPE)
-                .defaultValue(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_DEFAULT)
-                .importance(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_IMPORTANCE)
-                .documentation(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_DOC)
+            ExtendedConfigKey.builder(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG)
+                .type(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_TYPE)
+                .defaultValue(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_DEFAULT)
+                .importance(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_IMPORTANCE)
+                .documentation(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_DOC)
                 .since(v2m16)
                 .build())
         .define(
@@ -1519,8 +1519,8 @@ public class BigQuerySinkConfig extends AbstractConfig {
    * @return {@code true} if Debezium timestamp logical types should be converted to BigQuery
    *     DATETIME, {@code false} otherwise.
    */
-  public boolean getShouldUseDebeziumDatetimeLogicalType() {
-    return getBoolean(USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_CONFIG);
+  public boolean getShouldConvertDebeziumTimestampToDatetime() {
+    return getBoolean(CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG);
   }
 
   /**

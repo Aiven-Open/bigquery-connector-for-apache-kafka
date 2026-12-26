@@ -60,7 +60,7 @@ public class DebeziumLogicalConverters {
     LogicalConverterRegistry.registerIfAbsent(MicroTime.SCHEMA_NAME, new MicroTimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
         MicroTimestamp.SCHEMA_NAME,
-        new MicroTimestampConverter(config.getShouldUseDebeziumDatetimeLogicalType()));
+        new MicroTimestampConverter(config.getShouldConvertDebeziumTimestampToDatetime()));
     LogicalConverterRegistry.registerIfAbsent(Time.SCHEMA_NAME, new TimeConverter());
     LogicalConverterRegistry.registerIfAbsent(
         ZonedTimestamp.SCHEMA_NAME, new ZonedTimestampConverter());
@@ -68,7 +68,7 @@ public class DebeziumLogicalConverters {
         Timestamp.SCHEMA_NAME,
         new TimestampConverter(
             config.getShouldConvertDebeziumTimestampToInteger(),
-            config.getShouldUseDebeziumDatetimeLogicalType()));
+            config.getShouldConvertDebeziumTimestampToDatetime()));
     LogicalConverterRegistry.registerIfAbsent(
         VariableScaleDecimal.LOGICAL_NAME,
         new VariableScaleDecimalConverter(config.getVariableScaleDecimalHandlingMode()));

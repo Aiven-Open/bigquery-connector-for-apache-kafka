@@ -350,18 +350,18 @@ public class BigQuerySinkConfigTest {
     assertEquals(BigQuerySinkConfig.DecimalHandlingMode.FLOAT, config.getDecimalHandlingMode());
     assertFalse(config.getShouldConvertDebeziumTimestampToInteger());
     assertFalse(config.getShouldUseAvroTemporalLogicalTypes());
-    assertFalse(config.getShouldUseDebeziumDatetimeLogicalType());
+    assertFalse(config.getShouldConvertDebeziumTimestampToDatetime());
   }
 
   @Test
-  void testUseDebeziumDatetimeLogicalTypeConfig() {
+  void testConvertDebeziumTimestampToDatetimeConfig() {
     Map<String, String> configProperties = propertiesFactory.getProperties();
     BigQuerySinkConfig config = new BigQuerySinkConfig(configProperties);
-    assertFalse(config.getShouldUseDebeziumDatetimeLogicalType());
+    assertFalse(config.getShouldConvertDebeziumTimestampToDatetime());
 
-    configProperties.put(BigQuerySinkConfig.USE_DEBEZIUM_DATETIME_LOGICAL_TYPE_CONFIG, "true");
+    configProperties.put(BigQuerySinkConfig.CONVERT_DEBEZIUM_TIMESTAMP_TO_DATETIME_CONFIG, "true");
     config = new BigQuerySinkConfig(configProperties);
-    assertTrue(config.getShouldUseDebeziumDatetimeLogicalType());
+    assertTrue(config.getShouldConvertDebeziumTimestampToDatetime());
   }
 
   @Test

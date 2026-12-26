@@ -81,7 +81,7 @@ public class BigQuerySchemaConverterTest {
     when(result.getVariableScaleDecimalHandlingMode()).thenReturn(varibaleScaleDecimalMode);
     when(result.getDecimalHandlingMode()).thenReturn(decimalMode);
     when(result.getShouldConvertDebeziumTimestampToInteger()).thenReturn(convertDebeziumTimestamp);
-    when(result.getShouldUseDebeziumDatetimeLogicalType()).thenReturn(false);
+    when(result.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(false);
     return result;
   }
 
@@ -722,7 +722,7 @@ public class BigQuerySchemaConverterTest {
             false,
             BigQuerySinkConfig.DecimalHandlingMode.RECORD,
             BigQuerySinkConfig.DecimalHandlingMode.FLOAT);
-    when(config.getShouldUseDebeziumDatetimeLogicalType()).thenReturn(convertFlag);
+    when(config.getShouldConvertDebeziumTimestampToDatetime()).thenReturn(convertFlag);
 
     com.google.cloud.bigquery.Schema bigQueryExpectedSchema =
         com.google.cloud.bigquery.Schema.of(
