@@ -27,6 +27,7 @@ import com.google.cloud.bigquery.Field;
 import com.google.cloud.bigquery.LegacySQLTypeName;
 import com.wepay.kafka.connect.bigquery.config.BigQuerySinkConfig;
 import com.wepay.kafka.connect.bigquery.exception.ConversionConnectException;
+import io.debezium.data.Json;
 import io.debezium.data.VariableScaleDecimal;
 import io.debezium.time.Date;
 import io.debezium.time.MicroTime;
@@ -69,6 +70,11 @@ public class DebeziumLogicalConverters {
     LogicalConverterRegistry.registerIfAbsent(
         VariableScaleDecimal.LOGICAL_NAME,
         new VariableScaleDecimalConverter(config.getVariableScaleDecimalHandlingMode()));
+    if (config.getShouldUseDebeziumJsonLogicalType()) {
+      LogicalConverterRegistry.registerIfAbsent(Json.LOGICAL_NAME, new JsonConverter());
+    } else {
+      LogicalConverterRegistry.unregister(Json.LOGICAL_NAME);
+    }
   }
 
   /** Remove the DebeziumLogicalConverters from the LogicalConverterRegistry. */
@@ -80,6 +86,7 @@ public class DebeziumLogicalConverters {
     LogicalConverterRegistry.unregister(ZonedTimestamp.SCHEMA_NAME);
     LogicalConverterRegistry.unregister(Timestamp.SCHEMA_NAME);
     LogicalConverterRegistry.unregister(VariableScaleDecimal.LOGICAL_NAME);
+    LogicalConverterRegistry.unregister(Json.LOGICAL_NAME);
   }
 
   private DebeziumLogicalConverters() {
@@ -206,6 +213,19 @@ public class DebeziumLogicalConverters {
               .append(DateTimeFormatter.ISO_TIME)
               .toFormatter();
       return bqZonedTimestampFormat.format(parsedTime);
+    }
+  }
+
+  /** Class for converting Debezium JSON logical types to BigQuery JSON. */
+  public static class JsonConverter extends LogicalTypeConverter {
+    /** Create a new JsonConverter. */
+    public JsonConverter() {
+      super(Json.LOGICAL_NAME, Schema.Type.STRING, LegacySQLTypeName.JSON);
+    }
+
+    @Override
+    public String convert(Object kafkaConnectObject) {
+      return (String) kafkaConnectObject;
     }
   }
 

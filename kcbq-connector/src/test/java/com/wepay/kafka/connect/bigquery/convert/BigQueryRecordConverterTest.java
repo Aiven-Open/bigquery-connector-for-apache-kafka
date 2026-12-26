@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class BigQueryRecordConverterTest {
 
@@ -1089,6 +1090,33 @@ public class BigQueryRecordConverterTest {
     when(result.getVariableScaleDecimalHandlingMode()).thenReturn(varibaleScaleDecimalMode);
     when(result.getDecimalHandlingMode()).thenReturn(decimalMode);
     when(result.getShouldConvertDebeziumTimestampToInteger()).thenReturn(convertDebeziumTimestamp);
+    when(result.getShouldUseDebeziumJsonLogicalType()).thenReturn(false);
     return result;
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  public void testDebeziumJsonConversion(boolean convertFlag) {
+    final String fieldName = "Json";
+    final String json = "{\"a\":1}";
+
+    Schema kafkaConnectSchema =
+        SchemaBuilder.struct().field(fieldName, io.debezium.data.Json.schema()).build();
+
+    Struct kafkaConnectStruct = new Struct(kafkaConnectSchema);
+    kafkaConnectStruct.put(fieldName, json);
+    SinkRecord kafkaConnectRecord = spoofSinkRecord(kafkaConnectSchema, kafkaConnectStruct, false);
+
+    BigQuerySinkConfig config =
+        testingConfig(
+            false,
+            BigQuerySinkConfig.DecimalHandlingMode.RECORD,
+            BigQuerySinkConfig.DecimalHandlingMode.FLOAT);
+    when(config.getShouldUseDebeziumJsonLogicalType()).thenReturn(convertFlag);
+
+    Map<String, Object> bigQueryTestRecord =
+        createConverter(config).convertRecord(kafkaConnectRecord, KafkaSchemaRecordType.VALUE);
+
+    assertEquals(json, bigQueryTestRecord.get(fieldName));
   }
 }

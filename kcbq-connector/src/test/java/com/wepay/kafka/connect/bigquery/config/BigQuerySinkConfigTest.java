@@ -350,6 +350,18 @@ public class BigQuerySinkConfigTest {
     assertEquals(BigQuerySinkConfig.DecimalHandlingMode.FLOAT, config.getDecimalHandlingMode());
     assertFalse(config.getShouldConvertDebeziumTimestampToInteger());
     assertFalse(config.getShouldUseAvroTemporalLogicalTypes());
+    assertFalse(config.getShouldUseDebeziumJsonLogicalType());
+  }
+
+  @Test
+  void testUseDebeziumJsonLogicalTypeConfig() {
+    Map<String, String> configProperties = propertiesFactory.getProperties();
+    BigQuerySinkConfig config = new BigQuerySinkConfig(configProperties);
+    assertFalse(config.getShouldUseDebeziumJsonLogicalType());
+
+    configProperties.put(BigQuerySinkConfig.USE_DEBEZIUM_JSON_LOGICAL_TYPE_CONFIG, "true");
+    config = new BigQuerySinkConfig(configProperties);
+    assertTrue(config.getShouldUseDebeziumJsonLogicalType());
   }
 
   @Test
